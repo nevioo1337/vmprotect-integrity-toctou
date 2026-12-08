@@ -36,14 +36,7 @@ section, then its Memory Protection hashes it and compares against the expected 
 only then does control reach the original code. The integrity check is a single read at one
 point in time, not a continuous guard:
 
-```mermaid
-flowchart LR
-    A[process starts] --> B[VMProtect unpacks .text]
-    B --> C{{Memory Protection<br/>CRC reads bytes}}
-    C --> W["⟵ the window ⟶"]:::win
-    W --> D[gate code executes<br/>time-of-use]
-    classDef win fill:#7a2230,stroke:#cd3131,color:#fff;
-```
+![Timeline — process starts, VMProtect unpacks .text, Memory Protection CRC reads the bytes, then the window, then the gate code executes (time-of-use)](docs/img/diagram-1.png)
 
 - A change applied **before** `C` is seen by the CRC → the check fails.
 - A change applied in **`W`** (after `C`, before `D`) is invisible to the CRC, yet present
@@ -53,21 +46,7 @@ The tool never touches the integrity routine. It waits until the section has fin
 unpacking, waits a tuned `--delay` so the CRC has already run, then applies the change just
 before the gate executes.
 
-```mermaid
-sequenceDiagram
-    participant P as toctou.py
-    participant T as target.vmp.exe
-    P->>T: launch target
-    activate T
-    T->>T: unpack .text
-    T->>T: Memory Protection CRC (reads original bytes)
-    Note over P,T: wait --delay → land inside the window
-    P->>T: NtSuspendProcess
-    P->>T: WriteProcessMemory @ rva 0x1049 (85 → 84)
-    P->>T: NtResumeProcess
-    T->>T: gate runs on the modified byte → GRANTED
-    deactivate T
-```
+![Sequence — toctou.py launches the target, which unpacks .text and runs the Memory Protection CRC; after the delay the patcher suspends the process, writes the patch at rva 0x1049 (85 to 84), and resumes, so the gate runs on the modified byte and grants access](docs/img/diagram-2.png)
 
 ---
 
@@ -75,16 +54,7 @@ sequenceDiagram
 
 Three commands, differing only in timing:
 
-```mermaid
-flowchart TD
-    S([same one-byte change: 85 → 84]) --> Q{when is it applied?}
-    Q -->|never · just normal| N[CRC intact<br/>original branch] --> ND[ACCESS DENIED]:::deny
-    Q -->|before the check · just naive| E[CRC reads modified bytes] --> EC["File corrupted! (tamper response)"]:::corrupt
-    Q -->|inside the window · just run| I[CRC already read originals] --> IG[ACCESS GRANTED]:::grant
-    classDef deny fill:#3a2a2a,stroke:#f14c4c,color:#fff;
-    classDef corrupt fill:#4a3a1a,stroke:#e5b84b,color:#fff;
-    classDef grant fill:#1f3a2a,stroke:#3fd68f,color:#fff;
-```
+![Three outcomes by timing — never applied (just normal) gives ACCESS DENIED; applied before the check (just naive) gives File corrupted!; applied inside the window (just run) gives ACCESS GRANTED](docs/img/diagram-3.png)
 
 | Command | When the change is applied | Outcome |
 |---|---|---|
