@@ -1,0 +1,17 @@
+# Python
+poc/.venv/
+__pycache__/
+*.pyc
+
+# CMake / compiler intermediates
+target/build/
+CMakeUserPresets.json
+*.obj
+*.pdb
+*.ilk
+*.exp
+
+# Visual Studio / OS cruft
+.vs/
+Thumbs.db
+desktop.ini
